@@ -1,73 +1,211 @@
 # Fluxy
+
 [![](https://jitpack.io/v/hoop-carpool/fluxy.svg)](https://jitpack.io/#hoop-carpool/fluxy)
-[![](https://jitci.com/gh/hoop-carpool/fluxy/svg)](https://jitci.com/gh/hoop-carpool/fluxy)
 
-
-# What it's all about
-Fluxy its a flow arquitecture implementation. 
-
+Fluxy is a small Flux architecture implementation written in Kotlin.
 
 <img src="readme/flow-diagram.png" height="480" />
 
-## Why flux?
-- Single information flow
-- Single source of truth
-- Reactivity
+## Why Flux?
 
-## Where this implementation comes from
-This library its created from https://github.com/minikorp/mini
+- One direction for data.
+- One source of truth.
+- Reactive UI.
 
-But with a few diferences:
-- Full courroutines implementation
-- 0 auto gen code
-- Easy to understand the core logic
+## Modules
 
-## Components
-### _Dispatcher_ : each time an action was dispatched give it to proper stores.
+| Module | What it does |
+|---|---|
+| `fluxy` | Core: actions, dispatcher, stores, reducers, flows and logging. |
+| `viewmodel` | JVM state holder with a state flow and a side effects queue. |
+| `viewmodel-android` | AndroidX `ViewModel` wrapper with lifecycle cleanup. |
+| `timberlogger` | Optional `Logger` implementation with Timber. |
 
-```kotlin
-val dispatcher = Dispatcher()
-dispatcher.dispatch(MyAction())
+## Requirements
 
+- JDK 17.
+- Kotlin 2.5.0.
+- Coroutines 1.11.0.
+- Android `minSdk 23` for the Android modules.
+
+## Install
+
+```groovy
+repositories {
+    maven { url "https://jitpack.io" }
+}
+
+dependencies {
+    implementation "com.github.hoop-carpool.fluxy:fluxy:0.3.0"
+
+    // Android ViewModel integration
+    implementation "com.github.hoop-carpool.fluxy:viewmodel-android:0.3.0"
+
+    // Optional Timber logger
+    implementation "com.github.hoop-carpool.fluxy:timberlogger:0.3.0"
+
+    // Android needs the Main dispatcher
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+}
 ```
 
-### _State_ : represents an immutable state of an application.
+## Core pieces
+
+### State
+
+An immutable data class:
 
 ```kotlin
 data class MyState(val number: String = "")
 ```
 
-### _Action_ : define a use case, can be synchronous or an asynchronous operation
+### Action
+
+A class that describes something that happened:
 
 ```kotlin
 data class MyAction(val number: String) : BaseAction
 ```
 
-### _Store_ : is a hoder for a state and has _Reducer_ functions. 
+### Reducer
+
+A function that receives an action and the current state, and calculates the new state.
+Reducers must be pure: no network, no database, no navigation.
+
+### Store
+
+A store holds a state and registers its reducers.
+
+Pass the initial state to the constructor:
 
 ```kotlin
-class MyStore : FluxyStore<MyState>() {
+class MyStore : FluxyStore<MyState>(MyState()) {
 
-    init {
+    override fun init() {
         reduce<MyAction> {
-            state.copy(number = it.number)
+            state.copy(number = it.number).asNewState()
         }
     }
 }
 ```
 
-### _Reducer_ is a pure function that takes an action and current state returning a new state.
+The old constructor without arguments still works, but it uses reflection and is deprecated.
 
-## How to install
+### Dispatcher
 
-```groovy
-allprojects {
-    repositories {
-    	maven { url "https://jitpack.io" }
+The dispatcher delivers each action to the stores that can handle it.
+
+Configure the stores only once:
+
+```kotlin
+val dispatcher = Dispatcher()
+val store = MyStore()
+
+dispatcher.stores = listOf(store)
+dispatcher.dispatch(MyAction("42"))
+```
+
+If several threads dispatch actions, use `dispatchStrict` or create the dispatcher with `strict = true`:
+
+```kotlin
+val dispatcher = Dispatcher(strict = true)
+```
+
+### Flows
+
+```kotlin
+// Current value first, then every change.
+store.flow(hotStart = true).collect { state -> /* ... */ }
+
+// Only changes made after collection starts.
+store.flow(hotStart = false).collect { state -> /* ... */ }
+```
+
+### Result
+
+`Result` models an asynchronous operation:
+
+```kotlin
+Result.Empty()
+Result.Loading()
+Result.Success(value)
+Result.Failure(exception)
+```
+
+Wait for a concluded result:
+
+```kotlin
+val result = store.onConcluded { it.loginResult }
+```
+
+`onConcluded` accepts an optional timeout:
+
+```kotlin
+val result = store.onConcluded(timeout = 5.seconds) { it.loginResult }
+```
+
+### SequenceBuilder
+
+Run several asynchronous steps in order. `onFinally` always runs:
+
+```kotlin
+SequenceBuilder()
+    .next(origin = { firstStep() })
+    .next(origin = { secondStep() })
+    .onFinally { showLoading(false) }
+    .build()
+```
+
+## Android ViewModel
+
+Use `FluxyAndroidViewModel` and collect with the activity lifecycle:
+
+```kotlin
+class MyViewModel : FluxyAndroidViewModel<MyViewState, MySideEffect>(MyViewState()) {
+    fun load() {
+        viewModelScope.launch {
+            postState(MyViewState(loading = true))
+            // do work
+            postState(MyViewState(loading = false))
+        }
     }
 }
-dependencies {
-    implementation "com.github.hoop-carpool.fluxy:fluxy:x.y.z"  
-    implementation "com.github.hoop-carpool.fluxy:timberlogger:x.y.z" // Optional default logger implementation using Timber
+```
+
+```kotlin
+lifecycleScope.launch {
+    repeatOnLifecycle(Lifecycle.State.STARTED) {
+        launch {
+            viewModel.stateFlow.collect { state -> render(state) }
+        }
+        launch {
+            viewModel.sideEffectFlow.collect { effect -> handle(effect) }
+        }
+    }
 }
 ```
+
+Side effects are queued before subscription. The queue has 64 slots and drops the oldest effect when it is full.
+
+## Logging
+
+By default, logs show the action class and the changed stores, not the payload.
+
+Implement `Loggable` to choose what is safe to log:
+
+```kotlin
+data class LoginAction(val username: String, val password: String) : BaseAction, Loggable {
+    override fun toLogString() = "LoginAction(username=$username)"
+}
+```
+
+Use `NoOpLogger` in release builds if you do not want logs.
+
+## Async API
+
+`AsyncAction`, `dispatchAsync` and `asyncReduce` are experimental and still use `runBlocking`.
+Do not call them on the main thread. Prefer doing asynchronous work in a use case or in the ViewModel.
+
+## Migration
+
+See [MIGRATION.md](MIGRATION.md) for the changes from `0.2.x` to `0.3.0`.

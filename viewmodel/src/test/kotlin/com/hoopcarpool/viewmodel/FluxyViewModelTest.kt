@@ -74,6 +74,28 @@ class FluxyViewModelTest {
     }
 
     @Test
+    fun `side effects support multiple collectors`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val viewModel = FluxyViewModel<ViewState, ViewEffects>(ViewState(), dispatcher, dispatcher)
+        val first = mutableListOf<ViewEffects>()
+        val second = mutableListOf<ViewEffects>()
+
+        val firstJob = viewModel.mainScope.launch {
+            viewModel.sideEffectFlow.collect { first.add(it) }
+        }
+        val secondJob = viewModel.mainScope.launch {
+            viewModel.sideEffectFlow.collect { second.add(it) }
+        }
+
+        viewModel.run { ViewEffects.EFFECT_1.publish() }
+
+        assertEquals(1, first.size + second.size)
+        firstJob.cancel()
+        secondJob.cancel()
+        viewModel.onCleared()
+    }
+
+    @Test
     fun `multiple side effect emits before and after subscription`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val viewModel = FluxyViewModel<ViewState, ViewEffects>(ViewState(), dispatcher, dispatcher)

@@ -3,10 +3,12 @@ package com.hoopcarpool.fluxy
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.DelicateCoroutinesApi
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(DelicateCoroutinesApi::class)
 class FluxyTest {
 
     var storeOne = TestStoreOne()
