@@ -1,51 +1,37 @@
 package com.hoopcarpool.fluxy
 
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.take
-import org.junit.Assert
-import org.junit.Before
-import org.junit.Rule
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class UtilsTest {
 
-    @get:Rule
-    val scope = CoroutineTestRule()
-
-    var storeOne = TestStoreOne()
-    var storeTwo = TestStoreTwo()
-
-    lateinit var dispatcher: Dispatcher
-
-    @Before
-    fun setup() {
-        storeOne = TestStoreOne()
-        storeTwo = TestStoreTwo()
-        val storeList = listOf(storeOne, storeTwo)
-        dispatcher = Dispatcher().apply {
-            stores = storeList
+    @Test
+    fun testMerge() = runTest {
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val storeOne = TestStoreOne()
+        val storeTwo = TestStoreTwo()
+        val dispatcher = Dispatcher(NoOpLogger()).apply {
+            stores = listOf(storeOne, storeTwo)
         }
-    }
-
-    @Test(timeout = 10000)
-    @Repeat(10)
-    fun testMerge() {
 
         val emittedItems = mutableListOf<Pair<String, String>>()
 
-        val job = GlobalScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            withContext(scope.testDispatcher) {
-                mergeStates<String> {
-                    merge(storeOne) { content }
-                    merge(storeTwo) { content }
-                }.flowOn(scope.testDispatcher)
-                    .take(10)
-                    .collect {
-                        emittedItems += it[0] to it[1]
-                        println(it.joinToString())
-                    }
+        val job = backgroundScope.launch(
+            context = testDispatcher,
+            start = CoroutineStart.UNDISPATCHED
+        ) {
+            mergeStates<String>(context = testDispatcher) {
+                merge(storeOne) { content }
+                merge(storeTwo) { content }
+            }.take(10).collect {
+                emittedItems += it[0] to it[1]
             }
         }
 
@@ -56,20 +42,18 @@ class UtilsTest {
         dispatcher.dispatch(TestOneAction("5"))
         dispatcher.dispatch(TestAction("6"))
 
-        runBlocking {
-            job.join()
-        }
+        withTimeout(1_000) { job.join() }
 
-        Assert.assertEquals(10, emittedItems.size)
-        Assert.assertEquals("initial" to "initial", emittedItems[0])
-        Assert.assertEquals("1" to "initial", emittedItems[1])
-        Assert.assertEquals("1" to "1", emittedItems[2])
-        Assert.assertEquals("1" to "2", emittedItems[3])
-        Assert.assertEquals("3" to "2", emittedItems[4])
-        Assert.assertEquals("3" to "3", emittedItems[5])
-        Assert.assertEquals("3" to "4", emittedItems[6])
-        Assert.assertEquals("5" to "4", emittedItems[7])
-        Assert.assertEquals("6" to "4", emittedItems[8])
-        Assert.assertEquals("6" to "6", emittedItems[9])
+        assertEquals(10, emittedItems.size)
+        assertEquals("initial" to "initial", emittedItems[0])
+        assertEquals("1" to "initial", emittedItems[1])
+        assertEquals("1" to "1", emittedItems[2])
+        assertEquals("1" to "2", emittedItems[3])
+        assertEquals("3" to "2", emittedItems[4])
+        assertEquals("3" to "3", emittedItems[5])
+        assertEquals("3" to "4", emittedItems[6])
+        assertEquals("5" to "4", emittedItems[7])
+        assertEquals("6" to "4", emittedItems[8])
+        assertEquals("6" to "6", emittedItems[9])
     }
 }

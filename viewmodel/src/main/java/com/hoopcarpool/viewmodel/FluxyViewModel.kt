@@ -1,27 +1,65 @@
 package com.hoopcarpool.viewmodel
 
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import java.lang.reflect.ParameterizedType
 
 /**
- * Base class to model a viewmodel that holds an state and a side effects channel
+ * Base class to model a view model that holds a state and a side effects channel.
+ *
+ * Effects are queued before subscription. If nobody collects them, the oldest ones are dropped
+ * after the buffer is full.
  */
 open class FluxyViewModel<VIEW_STATE, SIDE_EFFECT : SideEffect> {
 
     private val job: Job = SupervisorJob()
-    val viewModelScope = CoroutineScope(job + Dispatchers.IO)
 
-    private val mainJob: Job = SupervisorJob()
-    val mainScope = CoroutineScope(job + Dispatchers.Main)
+    private val sideEffectChannel: Channel<SIDE_EFFECT>
+    private val _stateFlow: MutableStateFlow<VIEW_STATE>
 
-    private val sideEffectChannel = Channel<SIDE_EFFECT>(Channel.UNLIMITED)
-    val sideEffectFlow = sideEffectChannel.consumeAsFlow().flowOn(Dispatchers.Main)
+    val viewModelScope: CoroutineScope
+    val mainScope: CoroutineScope
+    val sideEffectFlow: Flow<SIDE_EFFECT>
+    val stateFlow: StateFlow<VIEW_STATE> get() = _stateFlow
 
-    val stateFlow = MutableStateFlow(initialState())
+    constructor(
+        initialState: VIEW_STATE,
+        mainDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    ) {
+        _stateFlow = MutableStateFlow(initialState)
+        sideEffectChannel = Channel(
+            capacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
+        sideEffectFlow = sideEffectChannel.receiveAsFlow()
+        viewModelScope = CoroutineScope(job + ioDispatcher)
+        mainScope = CoroutineScope(job + mainDispatcher)
+    }
+
+    @Deprecated(
+        message = "Pass the initial state to the constructor. Reflection will be removed in a future version.",
+        replaceWith = ReplaceWith("FluxyViewModel(initialState)")
+    )
+    constructor() {
+        _stateFlow = MutableStateFlow(createInitialState())
+        sideEffectChannel = Channel(
+            capacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
+        sideEffectFlow = sideEffectChannel.receiveAsFlow()
+        viewModelScope = CoroutineScope(job + Dispatchers.IO)
+        mainScope = CoroutineScope(job + Dispatchers.Default)
+    }
 
     fun publishSideEffect(sideEffect: SIDE_EFFECT) {
         sideEffectChannel.trySend(sideEffect)
@@ -32,22 +70,32 @@ open class FluxyViewModel<VIEW_STATE, SIDE_EFFECT : SideEffect> {
     }
 
     fun postState(state: VIEW_STATE) {
-        stateFlow.value = state
+        _stateFlow.value = state
     }
 
-    fun onCleared() {
-        viewModelScope.cancel()
+    /**
+     * Cancel pending work and close the effects channel.
+     *
+     * It is safe to call this method more than once.
+     */
+    open fun onCleared() {
+        job.cancel()
+        sideEffectChannel.close()
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun initialState(): VIEW_STATE {
+    private fun createInitialState(): VIEW_STATE {
         val type = (javaClass.genericSuperclass as ParameterizedType).actualTypeArguments[0] as Class<VIEW_STATE>
         try {
             val constructor = type.getDeclaredConstructor()
             constructor.isAccessible = true
             return constructor.newInstance()
         } catch (e: Exception) {
-            throw RuntimeException("Missing default no-args constructor for the state $type", e)
+            throw RuntimeException(
+                "Missing default no-args constructor for the state $type. " +
+                    "Pass the initial state to the view model constructor instead.",
+                e
+            )
         }
     }
 }

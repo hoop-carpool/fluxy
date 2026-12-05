@@ -12,6 +12,26 @@ interface Logger {
 }
 
 /**
+ * Let an action decide how it appears in logs when payload logging is disabled.
+ *
+ * Use it to hide passwords, tokens or personal data.
+ */
+interface Loggable {
+    fun toLogString(): String
+}
+
+/**
+ * [Logger] that ignores every message. Useful for release builds.
+ */
+class NoOpLogger : Logger {
+    override fun v(msg: String) = Unit
+    override fun d(msg: String) = Unit
+    override fun i(msg: String) = Unit
+    override fun w(msg: String) = Unit
+    override fun e(msg: String) = Unit
+}
+
+/**
  * Default [Logger] implementation
  */
 class DefaultLogger : Logger {

@@ -152,7 +152,7 @@ class SequenceBuilderTest {
 
     private data class TestState(val content: Result<String> = Result.Empty())
 
-    private class TestStoreOne : FluxyStore<TestState>() {
+    private class TestStoreOne : FluxyStore<TestState>(TestState()) {
 
         override fun init() {
             reduce<TestAction> {
@@ -167,7 +167,7 @@ class SequenceBuilderTest {
         }
     }
 
-    private class TestStoreTwo : FluxyStore<TestState>() {
+    private class TestStoreTwo : FluxyStore<TestState>(TestState()) {
 
         override fun init() {
             reduce<TestAction> {

@@ -6,45 +6,63 @@ interface FluxyInterceptor {
 
 /**
  * Log each action and the changes that it produced
+ *
+ * When [logPayload] is false, actions can hide their content by implementing [Loggable].
  */
-class LogInterceptor(private val logger: Logger) : FluxyInterceptor {
+class LogInterceptor(
+    private val logger: Logger,
+    private val logPayload: Boolean = false
+) : FluxyInterceptor {
 
+    @OptIn(FluxyPreview::class)
     override fun intercept(chain: FluxyChain): List<StoresChanges> {
-
         val action = chain.action
+        val actionText = describe(action)
 
         if (action is AsyncAction) {
             logger.i(
                 " \n" +
                     """ 
                 ┌────────────────────────────────────────────
-                │─> ${action::class.simpleName} = $action
+                │─> $actionText
                 └────────────────────────────────────────────
                     """.trimIndent()
             )
         }
 
-        val startTime = System.currentTimeMillis()
+        val startTime = System.nanoTime()
 
-        val storesChangedList = chain.proceed()
+        return try {
+            val storesChangedList = chain.proceed()
+            val totalTime = (System.nanoTime() - startTime) / 1_000_000
 
-        val totalTime = System.currentTimeMillis() - startTime
+            val msg = buildString {
+                appendLine(" \n┌────────────────────────────────────────────")
+                appendLine("│─> $actionText [${totalTime}ms]")
+                if (logPayload) appendLine("│   action = $action")
+                storesChangedList.forEach { (store, state) ->
+                    append("│   ${store.javaClass.simpleName}")
+                    if (logPayload) append(" = $state")
+                    appendLine()
+                }
+                append("└────────────────────────────────────────────")
+            }
 
-        var msg = " \n" +
-            """ 
-                ┌────────────────────────────────────────────
-                │─> ${action::class.simpleName} [${totalTime}ms] = $action
-
-            """.trimIndent()
-
-        storesChangedList.forEach { (store, state) ->
-            msg += "│   ${store.javaClass.simpleName} = ${state}\n"
+            logger.i(msg)
+            storesChangedList
+        } catch (throwable: Throwable) {
+            logger.e("Action $actionText failed: ${throwable.message}")
+            throw throwable
         }
+    }
 
-        msg += "└────────────────────────────────────────────"
-
-        logger.i(msg)
-        return storesChangedList
+    private fun describe(action: BaseAction): String {
+        val type = action::class.simpleName ?: action::class.java.name
+        return when {
+            logPayload -> "$type = $action"
+            action is Loggable -> action.toLogString()
+            else -> type
+        }
     }
 }
 
@@ -59,7 +77,8 @@ class StoreInterceptor(private val logger: Logger, private val stores: List<Flux
         val storesChanged = mutableListOf<StoresChanges>()
         stores.forEach { store ->
             if (store.canHandle(chain.action)) {
-                logger.d("Dispatching ${chain.action} on ${store::class.java.name} ")
+                val actionName = chain.action::class.simpleName ?: chain.action::class.java.name
+                logger.d("Dispatching $actionName on ${store::class.java.name} ")
                 val newState = store.dispatch(chain.action)
                 if (newState != null) storesChanged.add(StoresChanges(store, newState))
             }

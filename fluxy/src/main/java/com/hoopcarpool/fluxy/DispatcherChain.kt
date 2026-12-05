@@ -26,6 +26,9 @@ class RealFluxyChain(private val interceptors: List<FluxyInterceptor>) : FluxyCh
     }
 
     override fun proceed(): List<StoresChanges> {
+        check(index < interceptors.size) {
+            "The interceptor chain was already completed"
+        }
         return interceptors[index++].intercept(this)
     }
 }

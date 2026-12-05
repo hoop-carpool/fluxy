@@ -2,26 +2,42 @@ package com.hoopcarpool.fluxy
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.withLock
 
 /**
  * Call each store inside [stores] the action dispatched via [dispatch] or [dispatchAsync]
+ *
+ * @param strict when true, every [dispatch] runs under the same lock, one action at a time.
+ * @param logPayload when true, logs include action and state text. Keep it false when the
+ * action may contain secrets.
  */
-class Dispatcher(private val logger: Logger = DefaultLogger()) {
+class Dispatcher(
+    private val logger: Logger = DefaultLogger(),
+    private val strict: Boolean = false,
+    private val logPayload: Boolean = false
+) {
+
+    private val dispatchLock = ReentrantReadWriteLock()
+    private var initialized = false
 
     /**
-     * List of [FluxyStore]s
+     * List of [FluxyStore]s.
      *
-     * Only needed for initialize [StoreInterceptor]
+     * It can be configured only once. Reassigning it would run [FluxyStore.init] twice and
+     * duplicate every reducer.
      */
     var stores: List<FluxyStore<*>> = emptyList()
         set(value) {
+            check(!initialized) { "Stores can only be configured once" }
+            initialized = true
             field = value
             interceptors = listOf(
-                LogInterceptor(logger),
+                LogInterceptor(logger, logPayload),
                 StoreInterceptor(logger, value)
             )
 
-            stores.initAll()
+            value.initAll()
             logInit()
         }
 
@@ -31,21 +47,20 @@ class Dispatcher(private val logger: Logger = DefaultLogger()) {
      * Send the [action] to each store inside [stores]
      */
     fun dispatch(action: BaseAction) {
-        if (dispatchingStrict) dispatchStrict(action) else RealFluxyChain(interceptors).proceed(action)
+        if (strict) {
+            dispatchStrict(action)
+        } else {
+            dispatchLock.readLock().withLock { proceed(action) }
+        }
     }
 
     /**
      * Send the [action] to each store inside [stores]
      *
-     * This method allows only to one action be dispatching at the same time
+     * This method allows only one action to be dispatched at the same time.
      */
-    var dispatchingStrict = false
     fun dispatchStrict(action: BaseAction) {
-        synchronized(this) {
-            dispatchingStrict = true
-            RealFluxyChain(interceptors).proceed(action)
-        }
-        dispatchingStrict = false
+        dispatchLock.writeLock().withLock { proceed(action) }
     }
 
     /**
@@ -54,13 +69,18 @@ class Dispatcher(private val logger: Logger = DefaultLogger()) {
     @FluxyPreview
     suspend fun dispatchAsync(action: AsyncAction) {
         withContext(Dispatchers.IO) {
-            RealFluxyChain(interceptors).proceed(action)
+            proceed(action)
         }
+    }
+
+    private fun proceed(action: BaseAction): List<StoresChanges> {
+        return RealFluxyChain(interceptors).proceed(action)
     }
 
     private fun logInit() {
         val storesLog = stores.joinToString("\n") {
-            "├-> ${it::class.java.simpleName} with state = ${it.state} in ${it.initTime}ms"
+            val stateLog = if (logPayload) " with state = ${it.state}" else ""
+            "├-> ${it::class.java.simpleName}$stateLog in ${it.initTime}ms"
         }
 
         val msg = " \n" + """
