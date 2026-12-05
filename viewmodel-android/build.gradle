@@ -1,0 +1,37 @@
+apply plugin: 'com.android.library'
+
+group = 'com.github.hoop-carpool'
+
+android {
+    compileSdk = 37
+    compileSdkMinor = 2
+
+    defaultConfig {
+        minSdk = 23
+        targetSdk = 37
+    }
+    buildTypes {
+        release {
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    namespace = 'com.hoopcarpool.viewmodel.android'
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    api project(":viewmodel")
+    api 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1'
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+}

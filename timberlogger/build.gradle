@@ -1,42 +1,35 @@
 apply plugin: 'com.android.library'
-apply plugin: 'kotlin-android'
-apply plugin:  'org.jetbrains.kotlin.android'
 
 group = 'com.github.hoop-carpool'
 
 android {
-    compileSdk 35
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
-        minSdkVersion 12
-        targetSdkVersion 35
+        minSdk = 23
     }
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled = false
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = '11'
-    }
+    namespace = 'com.hoopcarpool.timberlogger'
+}
 
-    namespace 'com.hoopcarpool.timberlogger'
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
-    implementation fileTree(dir: 'libs', include: ['*.jar'])
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    implementation project(":fluxy")
-    implementation 'com.jakewharton.timber:timber:4.7.1'
-}
-
-task androidSourcesJar(type: Jar) {
-    archiveClassifier.set('sources') // Updated line
-    from android.sourceSets.main.java.srcDirs
+    api project(":fluxy")
+    implementation 'com.jakewharton.timber:timber:5.0.1'
 }

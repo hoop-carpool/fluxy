@@ -1,26 +1,27 @@
 package com.hoopcarpool.fluxy
 
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 /**
  * Created by Daniel S on 10/10/2020.
  */
 
-data class LoginAction(val username: String, val password: String) : BaseAction
+data class LoginAction(val username: String, val password: String) : BaseAction, Loggable {
+    override fun toLogString() = "LoginAction(username=$username)"
+}
+
 data class LoginResultAction(val loginResult: Result<String>) : BaseAction
 
 data class LoginState(
     val loginResult: Result<String> = Result.Empty()
 )
 
-class LoginStore(private val loginController: LoginController) : FluxyStore<LoginState>() {
+class LoginStore : FluxyStore<LoginState>(LoginState()) {
 
     override fun init() {
         reduce<LoginAction> {
             state.copy(loginResult = Result.Loading()).asNewState()
-            loginController.doLogin(it.username, it.password)
         }
 
         reduce<LoginResultAction> {
@@ -29,17 +30,19 @@ class LoginStore(private val loginController: LoginController) : FluxyStore<Logi
     }
 }
 
-class LoginController(private val dispatcher: Dispatcher) {
-    fun doLogin(username: String, password: String) {
-        GlobalScope.launch {
-            kotlinx.coroutines.delay(1337) // Simulate an API Call
-            val loginApiResultSuccess = Random.nextBoolean()
+open class LoginController {
 
-            if (loginApiResultSuccess) {
-                dispatcher.dispatch(LoginResultAction(Result.Success("ASDFGHJKLQWERTYUIOP")))
-            } else {
-                dispatcher.dispatch(LoginResultAction(Result.Failure(exception = Exception("Invalid username = $username"))))
-            }
+    open suspend fun doLogin(username: String, password: String): Result<String> {
+        delay(1337) // Simulate an API call
+
+        if (password.isBlank()) {
+            return Result.Failure(exception = Exception("Password is required"))
+        }
+
+        return if (Random.nextBoolean()) {
+            Result.Success("ASDFGHJKLQWERTYUIOP")
+        } else {
+            Result.Failure(exception = Exception("Invalid username = $username"))
         }
     }
 }

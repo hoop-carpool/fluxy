@@ -1,7 +1,6 @@
 package com.hoopcarpool.fluxy
 
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 /**
@@ -15,12 +14,11 @@ data class AccountState(
     val accountResult: Result<Account> = Result.Empty()
 )
 
-class AccountStore(private val accountController: AccountController) : FluxyStore<AccountState>() {
+class AccountStore : FluxyStore<AccountState>(AccountState()) {
 
     override fun init() {
         reduce<LoadAccountAction> {
             state.copy(accountResult = Result.Loading()).asNewState()
-            accountController.fetchAccount(it.username)
         }
 
         reduce<LoadAccountResultAction> {
@@ -29,18 +27,17 @@ class AccountStore(private val accountController: AccountController) : FluxyStor
     }
 }
 
-class AccountController(private val dispatcher: Dispatcher) {
-    fun fetchAccount(username: String) {
-        GlobalScope.launch {
-            kotlinx.coroutines.delay(1337) // Simulate an API Call
-            val loginApiResultSuccess = Random.nextBoolean()
+open class AccountController {
 
-            if (loginApiResultSuccess) {
-                dispatcher.dispatch(LoadAccountResultAction(Result.Success(Account("Kaladin", true))))
-            } else {
-                dispatcher.dispatch(LoadAccountResultAction(Result.Failure(exception = Exception("No account for username = $username"))))
-            }
+    open suspend fun fetchAccount(username: String): Result<Account> {
+        delay(1337) // Simulate an API call
+
+        return if (Random.nextBoolean()) {
+            Result.Success(Account("Kaladin", true))
+        } else {
+            Result.Failure(exception = Exception("No account for username = $username"))
         }
     }
 }
+
 data class Account(val name: String, val active: Boolean)

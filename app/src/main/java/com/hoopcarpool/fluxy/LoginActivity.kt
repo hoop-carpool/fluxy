@@ -5,21 +5,31 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.hoopcarpool.fluxy.LoginViewModel.LoginSideEffect.GoHome
 import com.hoopcarpool.fluxy.LoginViewModel.LoginSideEffect.LoginError
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
 
-    private lateinit var viewModel: LoginViewModel
+    private val viewModel: LoginViewModel by viewModels {
+        LoginViewModel.factory(
+            dispatcher = DI.dispatcher,
+            loginStore = DI.loginStore,
+            accountStore = DI.accountStore,
+            loginController = DI.loginController,
+            accountController = DI.accountController
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_login_example)
-
-        viewModel = LoginViewModel(DI.dispatcher, DI.loginStore, DI.accountStore)
 
         setup()
     }
@@ -31,15 +41,33 @@ class LoginActivity : AppCompatActivity() {
             viewModel.doLogin(username, password)
         }
 
-        viewModel.stateFlow.onEach {
-            findViewById<View>(R.id.progressBar).visibility = if (it.loading) View.VISIBLE else View.GONE
-        }.launchIn(viewModel.mainScope)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.stateFlow.collect { state ->
+                        findViewById<View>(R.id.progressBar).visibility =
+                            if (state.loading) View.VISIBLE else View.GONE
+                    }
+                }
 
-        viewModel.sideEffectFlow.onEach {
-            when (it) {
-                is GoHome -> Toast.makeText(applicationContext, "Success!! Navigating to home...", Toast.LENGTH_SHORT).show()
-                is LoginError -> Toast.makeText(applicationContext, "An error has occurred: ${it.exception}", Toast.LENGTH_SHORT).show()
+                launch {
+                    viewModel.sideEffectFlow.collect { sideEffect ->
+                        when (sideEffect) {
+                            is GoHome -> Toast.makeText(
+                                applicationContext,
+                                "Success!! Navigating to home...",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            is LoginError -> Toast.makeText(
+                                applicationContext,
+                                "An error has occurred: ${sideEffect.exception}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
             }
-        }.launchIn(viewModel.mainScope)
+        }
     }
 }

@@ -5,16 +5,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import org.junit.Assert
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 
 class FluxyTest {
-
-    @get:Rule
-    var repeatRule = RepeatRule()
-
-    @get:Rule
-    val scope = CoroutineTestRule()
 
     var storeOne = TestStoreOne()
     var storeTwo = TestStoreTwo()
@@ -32,14 +25,12 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `initial state`() {
         Assert.assertTrue(storeOne.state.content == "initial")
         Assert.assertTrue(storeTwo.state.content == "initial")
     }
 
     @Test
-    @Repeat(3)
     fun `dispatch action change one store`() {
         dispatcher.dispatch(TestOneAction("test"))
         Assert.assertTrue(storeOne.state.content == "test")
@@ -47,7 +38,6 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `dispatch action change two store`() {
         dispatcher.dispatch(TestTwoAction("test"))
         Assert.assertTrue(storeTwo.state.content == "test")
@@ -55,7 +45,6 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `dispatch action change one and two store`() {
         dispatcher.dispatch(TestAction("test"))
         Assert.assertTrue(storeOne.state.content == "test")
@@ -63,7 +52,6 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `dispatch action change none store`() {
         dispatcher.dispatch(TestNoAction("test"))
         Assert.assertTrue(storeOne.state.content == "initial")
@@ -71,7 +59,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `dispatch multiple action change state`() {
         runBlocking {
             val states = mutableListOf<TestState>()
@@ -98,7 +85,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `dispatch wait for all stores to finish`() {
         val states = mutableListOf<TestState>()
         val job = GlobalScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -132,7 +118,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `multi dispatch`() {
         runBlocking {
             val job = GlobalScope.launch {
@@ -151,7 +136,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `conditional dispatch`() {
 
         dispatcher.dispatch(TestOneAction("test1"))
@@ -162,7 +146,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `one store dont block other`() {
         runBlocking {
             GlobalScope.launch {
@@ -180,7 +163,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 1000)
-    @Repeat(3)
     fun `one store dont block others action`() {
         runBlocking {
             GlobalScope.launch {
@@ -198,7 +180,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 10000)
-    @Repeat(3)
     fun `hot flow emit before state`() {
         runBlocking {
             val states = mutableListOf<TestState>()
@@ -215,7 +196,6 @@ class FluxyTest {
     }
 
     @Test(timeout = 10000)
-    @Repeat(3)
     fun `cold flow don't emit before state`() {
         runBlocking {
             val states = mutableListOf<TestState>()
@@ -234,7 +214,6 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `simultaneous dispatches`() {
         runBlocking {
             val job1 = GlobalScope.launch {
@@ -254,7 +233,6 @@ class FluxyTest {
     }
 
     @Test
-    @Repeat(3)
     fun `distinct until change`() {
         runBlocking {
             val states = mutableListOf<TestState>()

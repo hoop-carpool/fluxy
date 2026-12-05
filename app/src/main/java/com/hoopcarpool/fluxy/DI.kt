@@ -8,7 +8,7 @@ import timber.log.Timber
  */
 class DI {
     companion object {
-        var dispatcher: Dispatcher = Dispatcher(TimberLogger())
+        var dispatcher: Dispatcher
         var loginController: LoginController
         var loginStore: LoginStore
 
@@ -16,15 +16,19 @@ class DI {
         var accountStore: AccountStore
 
         init {
-            loginController = LoginController(dispatcher)
-            loginStore = LoginStore(loginController)
+            if (BuildConfig.DEBUG) {
+                Timber.plant(Timber.DebugTree())
+            }
 
-            accountController = AccountController(dispatcher)
-            accountStore = AccountStore(accountController)
+            dispatcher = Dispatcher(TimberLogger())
+
+            loginController = LoginController()
+            loginStore = LoginStore()
+
+            accountController = AccountController()
+            accountStore = AccountStore()
 
             dispatcher.stores = listOf(loginStore, accountStore)
-
-            Timber.plant(Timber.DebugTree())
         }
     }
 }
