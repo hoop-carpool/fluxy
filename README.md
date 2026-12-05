@@ -111,6 +111,9 @@ If several threads dispatch actions, use `dispatchStrict` or create the dispatch
 val dispatcher = Dispatcher(strict = true)
 ```
 
+A dispatch is not atomic across stores. If one store throws, the previous stores may already have changed.
+If you need all stores to update together, use strict dispatch and keep reducers safe.
+
 ### Flows
 
 ```kotlin
