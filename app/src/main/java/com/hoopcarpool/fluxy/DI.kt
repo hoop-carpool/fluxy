@@ -24,7 +24,7 @@ class DI {
                 Timber.plant(Timber.DebugTree())
             }
 
-            dispatcher = Dispatcher(TimberLogger(), strict = true)
+            dispatcher = Dispatcher(TimberLogger(), strict = true, logPayload = true)
 
             loginController = LoginController()
             loginStore = LoginStore()
