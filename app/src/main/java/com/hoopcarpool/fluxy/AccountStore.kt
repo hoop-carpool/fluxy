@@ -10,6 +10,9 @@ import kotlin.random.Random
 data class LoadAccountAction(val username: String) : BaseAction
 data class LoadAccountResultAction(val accountResult: Result<Account>) : BaseAction
 
+/** Removes the logged account. */
+object ClearAccountAction : BaseAction
+
 data class AccountState(
     val accountResult: Result<Account> = Result.Empty()
 )
@@ -23,6 +26,10 @@ class AccountStore : FluxyStore<AccountState>(AccountState()) {
 
         reduce<LoadAccountResultAction> {
             state.copy(accountResult = it.accountResult).asNewState()
+        }
+
+        reduce<ClearAccountAction> {
+            state.copy(accountResult = Result.Empty()).asNewState()
         }
     }
 }

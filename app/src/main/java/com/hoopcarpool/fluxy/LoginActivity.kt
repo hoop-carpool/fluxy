@@ -55,7 +55,7 @@ class LoginActivity : AppCompatActivity() {
                     viewModel.sideEffectFlow.collect { sideEffect ->
                         when (sideEffect) {
                             is GoHome -> startActivity(
-                                Intent(this@LoginActivity, CounterActivity::class.java)
+                                Intent(this@LoginActivity, SessionActivity::class.java)
                             )
 
                             is LoginError -> Toast.makeText(

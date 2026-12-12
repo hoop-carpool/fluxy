@@ -15,7 +15,9 @@ class DI {
         var accountController: AccountController
         var accountStore: AccountStore
 
-        var counterStore: CounterStore
+        var sessionStore: SessionStore
+
+        var sessionController: SessionController
 
         init {
             if (BuildConfig.DEBUG) {
@@ -30,9 +32,10 @@ class DI {
             accountController = AccountController()
             accountStore = AccountStore()
 
-            counterStore = CounterStore()
+            sessionStore = SessionStore()
+            sessionController = SessionController(dispatcher, sessionStore)
 
-            dispatcher.stores = listOf(loginStore, accountStore, counterStore)
+            dispatcher.stores = listOf(loginStore, accountStore, sessionStore)
         }
     }
 }

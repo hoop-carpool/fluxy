@@ -7,22 +7,21 @@
     android:padding="40dp">
 
     <TextView
-        android:id="@+id/counterTitle"
+        android:id="@+id/sessionTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/counter_title"
+        android:text="@string/session_title"
         android:textSize="20sp" />
 
     <TextView
-        android:id="@+id/counterText1"
+        android:id="@+id/sessionAccount"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:textSize="48sp"
-        android:textStyle="bold" />
+        android:textSize="18sp" />
 
     <TextView
-        android:id="@+id/counterText2"
+        android:id="@+id/sessionCountdown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"

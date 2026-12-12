@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">My Application</string>
-    <string name="counter_title">Two texts, one store</string>
+    <string name="session_title">Session (30s TTL)</string>
+    <string name="session_time_left">Time left: %1$d s</string>
 </resources>
