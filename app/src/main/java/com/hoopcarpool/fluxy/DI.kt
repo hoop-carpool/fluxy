@@ -15,6 +15,8 @@ class DI {
         var accountController: AccountController
         var accountStore: AccountStore
 
+        var counterStore: CounterStore
+
         init {
             if (BuildConfig.DEBUG) {
                 Timber.plant(Timber.DebugTree())
@@ -28,7 +30,9 @@ class DI {
             accountController = AccountController()
             accountStore = AccountStore()
 
-            dispatcher.stores = listOf(loginStore, accountStore)
+            counterStore = CounterStore()
+
+            dispatcher.stores = listOf(loginStore, accountStore, counterStore)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.hoopcarpool.fluxy
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -53,11 +54,9 @@ class LoginActivity : AppCompatActivity() {
                 launch {
                     viewModel.sideEffectFlow.collect { sideEffect ->
                         when (sideEffect) {
-                            is GoHome -> Toast.makeText(
-                                applicationContext,
-                                "Success!! Navigating to home...",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            is GoHome -> startActivity(
+                                Intent(this@LoginActivity, CounterActivity::class.java)
+                            )
 
                             is LoginError -> Toast.makeText(
                                 applicationContext,

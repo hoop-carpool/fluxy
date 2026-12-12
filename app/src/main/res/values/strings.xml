@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">My Application</string>
+    <string name="counter_title">Two texts, one store</string>
 </resources>
