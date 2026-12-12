@@ -2,12 +2,25 @@ package com.hoopcarpool.fluxy
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.Lifecycle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.launch
 
 /**
  * Sample screen that simulates a session with a time to live (TTL).
@@ -16,28 +29,26 @@ import kotlinx.coroutines.launch
  * [SessionController]. This screen only shows the time and, when the session
  * expires, sends the user back to the login screen.
  */
-class SessionActivity : AppCompatActivity() {
+class SessionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_session_example)
 
-        val accountText = findViewById<TextView>(R.id.sessionAccount)
-        val countdownText = findViewById<TextView>(R.id.sessionCountdown)
-        accountText.text = loggedAccountName()
+        val accountName = loggedAccountName()
 
         // The controller starts the session and runs the countdown.
-        DI.sessionController.start(lifecycleScope, loggedAccountName())
+        DI.sessionController.start(lifecycleScope, accountName)
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                DI.sessionStore.flow().collect { state ->
-                    countdownText.text =
-                        getString(R.string.session_time_left, state.remainingSeconds)
-                    if (!state.active) {
-                        onSessionExpired()
+        setContent {
+            MaterialTheme {
+                SessionScreen(
+                    accountName = accountName,
+                    onExpired = {
+                        // Go back to the login screen.
+                        startActivity(Intent(this, LoginActivity::class.java))
+                        finish()
                     }
-                }
+                )
             }
         }
     }
@@ -46,10 +57,46 @@ class SessionActivity : AppCompatActivity() {
         val result = DI.accountStore.state.accountResult
         return if (result is Result.Success) result.value.name else ""
     }
+}
 
-    private fun onSessionExpired() {
-        // Go back to the login screen.
-        startActivity(Intent(this, LoginActivity::class.java))
-        finish()
+@Composable
+fun SessionScreen(
+    accountName: String,
+    onExpired: () -> Unit
+) {
+    val state by DI.sessionStore.flow()
+        .collectAsStateWithLifecycle(initialValue = DI.sessionStore.state)
+
+    // Trigger expiry once, when the session stops being active.
+    LaunchedEffect(state.active) {
+        if (!state.active) {
+            onExpired()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = stringResource(R.string.session_title),
+            fontSize = 20.sp
+        )
+
+        Text(
+            text = accountName,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(top = 24.dp)
+        )
+
+        Text(
+            text = stringResource(R.string.session_time_left, state.remainingSeconds),
+            fontSize = 48.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 24.dp)
+        )
     }
 }
