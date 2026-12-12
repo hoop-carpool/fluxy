@@ -15,6 +15,7 @@ class FluxyViewModelTest {
     enum class ViewEffects : SideEffect {
         EFFECT_1, EFFECT_2, EFFECT_3
     }
+    data class NumberEffect(val number: Int) : SideEffect
 
     @Test
     fun `side effect emits after subscription`() = runTest {
@@ -89,9 +90,31 @@ class FluxyViewModelTest {
 
         viewModel.run { ViewEffects.EFFECT_1.publish() }
 
-        assertEquals(1, first.size + second.size)
+        assertEquals(1, first.size)
+        assertEquals(1, second.size)
+        assertEquals(ViewEffects.EFFECT_1, first[0])
+        assertEquals(ViewEffects.EFFECT_1, second[0])
         firstJob.cancel()
         secondJob.cancel()
+        viewModel.onCleared()
+    }
+
+    @Test
+    fun `effect queue drops the oldest when full`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val viewModel = FluxyViewModel<ViewState, NumberEffect>(ViewState(), dispatcher, dispatcher)
+        val sideEffectList = mutableListOf<NumberEffect>()
+
+        repeat(100) { viewModel.publishSideEffect(NumberEffect(it)) }
+
+        val job = viewModel.mainScope.launch {
+            viewModel.sideEffectFlow.collect { sideEffectList.add(it) }
+        }
+
+        assertEquals(64, sideEffectList.size)
+        assertEquals(NumberEffect(36), sideEffectList.first())
+        assertEquals(NumberEffect(99), sideEffectList.last())
+        job.cancel()
         viewModel.onCleared()
     }
 

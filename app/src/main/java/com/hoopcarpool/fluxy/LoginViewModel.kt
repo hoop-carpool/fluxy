@@ -35,8 +35,6 @@ class LoginViewModel(
     private var loginRequestId = 0
 
     fun doLogin(username: String, password: String) {
-        if (stateFlow.value.loading) return
-
         val requestId = ++loginRequestId
         loginJob?.cancel()
         postState(LoginViewState(loading = true))

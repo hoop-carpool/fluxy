@@ -1,9 +1,11 @@
 package com.hoopcarpool.fluxy
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.milliseconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -163,6 +165,48 @@ class CoreRegressionTest {
 
         assertThrows(IllegalStateException::class.java) {
             dispatcher.stores = listOf(FailingStore())
+        }
+    }
+
+    @Test
+    fun `dispatchStrict releases lock when reducer throws`() {
+        val store = FailingStore()
+        val dispatcher = Dispatcher(NoOpLogger(), strict = true)
+        dispatcher.stores = listOf(store)
+
+        assertThrows(IllegalStateException::class.java) {
+            dispatcher.dispatchStrict(FailingAction("boom"))
+        }
+
+        // The write lock must be released, so the next dispatch still runs.
+        dispatcher.dispatchStrict(RecoverAction("ok"))
+
+        assertEquals("ok", store.state.content)
+    }
+
+    @Test
+    fun `onConcluded times out when result never concludes`() {
+        val store = AsyncStore()
+        val dispatcher = Dispatcher(NoOpLogger())
+        dispatcher.stores = listOf(store)
+
+        assertThrows(TimeoutCancellationException::class.java) {
+            runBlocking {
+                store.onConcluded(timeout = 50.milliseconds) { it.result }
+            }
+        }
+    }
+
+    @Test
+    fun `waitFor times out when result never concludes`() {
+        val store = AsyncStore()
+        val dispatcher = Dispatcher(NoOpLogger())
+        dispatcher.stores = listOf(store)
+
+        assertThrows(TimeoutCancellationException::class.java) {
+            runBlocking {
+                store.waitFor(timeout = 50.milliseconds) { it.result }
+            }
         }
     }
 }

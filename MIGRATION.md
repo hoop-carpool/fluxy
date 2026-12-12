@@ -131,3 +131,7 @@ They still use `runBlocking`. Do not call them on the main thread.
 - `compileSdk 37` with `compileSdkMinor 2`.
 - `minSdk 23`.
 - Coroutines 1.11.0.
+
+## 12. `StateMerger.storeAndMappers` is internal
+
+`StateMerger.storeAndMappers` is now internal. Build merged flows with `mergeStates` or `StateMerger.flow` instead of reading the list directly.

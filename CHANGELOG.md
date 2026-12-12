@@ -22,6 +22,7 @@
 - `FluxyViewModel.onCleared()` closes the side effects channel.
 - `FluxyStore.dispatch` is internal. Use `Dispatcher.dispatch`.
 - `FluxyStore.reducers` is internal.
+- `StateMerger.storeAndMappers` is internal. Use `mergeStates` or `StateMerger.flow`.
 - `Dispatcher.stores` can be configured only once.
 - `Dispatcher.dispatchingStrict` was removed. Use `Dispatcher(strict = true)` or `dispatchStrict`.
 - `flow(false)` emits only changes made after subscription.
@@ -32,6 +33,8 @@
 
 - `NoOpLogger`.
 - `Loggable`.
+- `Dispatcher` accepts a `logPayload` flag. When true, logs include action and state text.
+- `observe`, `mergeStates` and `StateMerger.flow` accept an optional `context` to run the block on a chosen dispatcher.
 - `viewmodel-android` module with `FluxyAndroidViewModel`.
 - Regression tests for the fixed bugs.
 - Lifecycle-aware state and effect collection in the sample app.
