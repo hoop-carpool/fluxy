@@ -39,7 +39,7 @@ open class LoginController {
             return Result.Failure(exception = Exception("Password is required"))
         }
 
-        return if (Random.nextBoolean()) {
+        return if (true) {
             Result.Success("ASDFGHJKLQWERTYUIOP")
         } else {
             Result.Failure(exception = Exception("Invalid username = $username"))
