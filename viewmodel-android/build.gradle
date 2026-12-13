@@ -1,4 +1,5 @@
 apply plugin: 'com.android.library'
+apply plugin: 'maven-publish'
 
 group = 'com.github.hoop-carpool'
 
@@ -34,4 +35,14 @@ dependencies {
     api project(":viewmodel")
     api 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1'
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+            }
+        }
+    }
 }

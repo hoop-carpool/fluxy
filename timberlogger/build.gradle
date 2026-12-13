@@ -1,4 +1,5 @@
 apply plugin: 'com.android.library'
+apply plugin: 'maven-publish'
 
 group = 'com.github.hoop-carpool'
 
@@ -32,4 +33,14 @@ kotlin {
 dependencies {
     api project(":fluxy")
     implementation 'com.jakewharton.timber:timber:5.0.1'
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+            }
+        }
+    }
 }
