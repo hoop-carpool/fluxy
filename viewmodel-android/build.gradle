@@ -23,6 +23,12 @@ android {
     }
 
     namespace = 'com.hoopcarpool.viewmodel.android'
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
 }
 
 kotlin {
