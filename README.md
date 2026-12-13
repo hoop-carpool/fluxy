@@ -36,13 +36,13 @@ repositories {
 }
 
 dependencies {
-    implementation "com.github.danielceinos.fluxy:fluxy:0.3.0"
+    implementation "com.github.danielceinos.fluxy:fluxy:0.3.3"
 
     // Android ViewModel integration
-    implementation "com.github.danielceinos.fluxy:viewmodel-android:0.3.0"
+    implementation "com.github.danielceinos.fluxy:viewmodel-android:0.3.3"
 
     // Optional Timber logger
-    implementation "com.github.danielceinos.fluxy:timberlogger:0.3.0"
+    implementation "com.github.danielceinos.fluxy:timberlogger:0.3.3"
 
     // Android needs the Main dispatcher
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
@@ -211,6 +211,6 @@ Do not call them on the main thread. Prefer doing asynchronous work in a use cas
 
 ## Migration
 
-See [MIGRATION.md](MIGRATION.md) for the changes from `0.2.x` to `0.3.0`.
+See [MIGRATION.md](MIGRATION.md) for the changes from `0.2.x` to `0.3.3`.
 
 <!-- jitpack rebuild trigger -->
