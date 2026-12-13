@@ -10,7 +10,7 @@ data class TestNoAction(val content: String, val delay: Long = 0) : BaseAction
 
 data class TestState(val content: String = "initial")
 
-class TestStoreOne : FluxyStore<TestState>() {
+class TestStoreOne : FluxyStore<TestState>(TestState()) {
 
     override fun init() {
         reduce<TestAction> {
@@ -25,7 +25,7 @@ class TestStoreOne : FluxyStore<TestState>() {
     }
 }
 
-class TestStoreTwo : FluxyStore<TestState>() {
+class TestStoreTwo : FluxyStore<TestState>(TestState()) {
 
     override fun init() {
         reduce<TestAction> {
