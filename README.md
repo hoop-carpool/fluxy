@@ -1,6 +1,6 @@
 # Fluxy
 
-[![](https://jitpack.io/v/hoop-carpool/fluxy.svg)](https://jitpack.io/#hoop-carpool/fluxy)
+[![](https://jitpack.io/v/danielceinos/fluxy.svg)](https://jitpack.io/#danielceinos/fluxy)
 
 Fluxy is a small Flux architecture implementation written in Kotlin.
 
@@ -36,13 +36,13 @@ repositories {
 }
 
 dependencies {
-    implementation "com.github.hoop-carpool.fluxy:fluxy:0.3.0"
+    implementation "com.github.danielceinos.fluxy:fluxy:0.3.0"
 
     // Android ViewModel integration
-    implementation "com.github.hoop-carpool.fluxy:viewmodel-android:0.3.0"
+    implementation "com.github.danielceinos.fluxy:viewmodel-android:0.3.0"
 
     // Optional Timber logger
-    implementation "com.github.hoop-carpool.fluxy:timberlogger:0.3.0"
+    implementation "com.github.danielceinos.fluxy:timberlogger:0.3.0"
 
     // Android needs the Main dispatcher
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0"
