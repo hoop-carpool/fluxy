@@ -212,3 +212,5 @@ Do not call them on the main thread. Prefer doing asynchronous work in a use cas
 ## Migration
 
 See [MIGRATION.md](MIGRATION.md) for the changes from `0.2.x` to `0.3.0`.
+
+<!-- jitpack rebuild trigger -->
