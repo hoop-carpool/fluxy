@@ -1,11 +1,17 @@
 package com.hoopcarpool.fluxy
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hoopcarpool.fluxy.LoginViewModel.LoginSideEffect
 import com.hoopcarpool.fluxy.LoginViewModel.LoginSideEffect.GoHome
 import com.hoopcarpool.fluxy.LoginViewModel.LoginSideEffect.LoginError
 import com.hoopcarpool.fluxy.LoginViewModel.LoginViewState
-import com.hoopcarpool.viewmodel.FluxyViewModel
 import com.hoopcarpool.viewmodel.SideEffect
+import com.hoopcarpool.viewmodel.android.FluxyAndroidViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -14,27 +20,72 @@ import kotlinx.coroutines.launch
 class LoginViewModel(
     private val dispatcher: Dispatcher,
     private val loginStore: LoginStore,
-    private val accountStore: AccountStore
-) : FluxyViewModel<LoginViewState, LoginSideEffect>() {
+    private val accountStore: AccountStore,
+    private val loginController: LoginController,
+    private val accountController: AccountController,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : FluxyAndroidViewModel<LoginViewState, LoginSideEffect>(
+    initialState = LoginViewState(),
+    mainDispatcher = mainDispatcher,
+    ioDispatcher = ioDispatcher
+) {
+
+    private var loginJob: Job? = null
+    private var loginRequestId = 0
 
     fun doLogin(username: String, password: String) {
-        viewModelScope.launch {
+        val requestId = ++loginRequestId
+        loginJob?.cancel()
+        postState(LoginViewState(loading = true))
+
+        loginJob = viewModelScope.launch {
             SequenceBuilder()
                 .next(
                     origin = {
-                        postState(LoginViewState(loading = true))
                         dispatcher.dispatch(LoginAction(username, password))
+                        val result = loginController.doLogin(username, password)
+                        dispatcher.dispatch(LoginResultAction(result))
                         loginStore.onConcluded { it.loginResult }
                     },
                     onSuccess = { dispatcher.dispatch(LoadAccountAction(username)) },
-                    onFailure = { LoginError(it.exception).publish() }
+                    onFailure = { publishSideEffect(LoginError(it.exception)) }
                 )
                 .next(
-                    origin = { accountStore.onConcluded { it.accountResult } },
-                    onSuccess = { GoHome().publish() },
-                    onFailure = { LoginError(it.exception).publish() }
+                    origin = {
+                        val result = accountController.fetchAccount(username)
+                        dispatcher.dispatch(LoadAccountResultAction(result))
+                        accountStore.onConcluded { it.accountResult }
+                    },
+                    onSuccess = { publishSideEffect(GoHome()) },
+                    onFailure = { publishSideEffect(LoginError(it.exception)) }
                 )
-                .onFinally { postState(LoginViewState(loading = false)) }.build()
+                .onFinally {
+                    if (requestId == loginRequestId) {
+                        postState(LoginViewState(loading = false))
+                    }
+                }
+                .build()
+        }
+    }
+
+    companion object {
+        fun factory(
+            dispatcher: Dispatcher,
+            loginStore: LoginStore,
+            accountStore: AccountStore,
+            loginController: LoginController,
+            accountController: AccountController
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                LoginViewModel(
+                    dispatcher = dispatcher,
+                    loginStore = loginStore,
+                    accountStore = accountStore,
+                    loginController = loginController,
+                    accountController = accountController
+                )
+            }
         }
     }
 

@@ -24,17 +24,20 @@ class SequenceBuilder {
     }
 
     suspend fun build() {
-        for (decisionBlock in decisionBlockList) {
-            if (!decisionBlock.compute() && decisionBlock.haltOnFailure)
-                break
+        try {
+            for (decisionBlock in decisionBlockList) {
+                if (!decisionBlock.compute() && decisionBlock.haltOnFailure)
+                    break
+            }
+        } finally {
+            finallyBlock()
         }
-        finallyBlock()
     }
 
     private data class DecisionBlock<T : Any>(
-        inline val origin: suspend () -> ConcludedResult<T>,
-        inline val onSuccess: ((ConcludedResult.Success<T>) -> Unit)?,
-        inline val onFailure: ((ConcludedResult.Failure<T>) -> Unit)?,
+        val origin: suspend () -> ConcludedResult<T>,
+        val onSuccess: ((ConcludedResult.Success<T>) -> Unit)?,
+        val onFailure: ((ConcludedResult.Failure<T>) -> Unit)?,
         val haltOnFailure: Boolean = true
     ) {
 
@@ -52,4 +55,3 @@ class SequenceBuilder {
         }
     }
 }
-

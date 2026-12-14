@@ -4,7 +4,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 
 
@@ -12,9 +11,6 @@ import org.junit.Test
  * Created by Daniel S on 10/10/2020.
  */
 class SequenceBuilderTest {
-
-    @get:Rule
-    val scope = CoroutineTestRule()
 
     private var storeOne = TestStoreOne()
     private var storeTwo = TestStoreTwo()
@@ -152,7 +148,7 @@ class SequenceBuilderTest {
 
     private data class TestState(val content: Result<String> = Result.Empty())
 
-    private class TestStoreOne : FluxyStore<TestState>() {
+    private class TestStoreOne : FluxyStore<TestState>(TestState()) {
 
         override fun init() {
             reduce<TestAction> {
@@ -167,7 +163,7 @@ class SequenceBuilderTest {
         }
     }
 
-    private class TestStoreTwo : FluxyStore<TestState>() {
+    private class TestStoreTwo : FluxyStore<TestState>(TestState()) {
 
         override fun init() {
             reduce<TestAction> {

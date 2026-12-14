@@ -1,14 +1,21 @@
 package com.hoopcarpool.fluxy
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.BroadcastChannel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.lang.reflect.ParameterizedType
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.reflect.KClass
+import kotlin.time.Duration
 
 /**
  * Base store.
@@ -22,10 +29,36 @@ abstract class FluxyStore<STATE : Any> {
     /**
      * Map that contains the reducers for each [BaseAction]
      */
-    val reducers: MutableMap<KClass<*>, (BaseAction) -> Unit> = mutableMapOf()
+    @PublishedApi
+    internal val reducers: MutableMap<KClass<*>, (BaseAction) -> Unit> = mutableMapOf()
+
+    private val stateFlow: MutableStateFlow<STATE>
+    private val changes: MutableSharedFlow<STATE>
 
     /** Var por testing purposes  */
     var initTime: Long = 0
+
+    constructor(initialState: STATE) {
+        stateFlow = MutableStateFlow(initialState)
+        changes = MutableSharedFlow(
+            replay = 0,
+            extraBufferCapacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
+    }
+
+    @Deprecated(
+        message = "Pass the initial state to the constructor. Reflection will be removed in a future version.",
+        replaceWith = ReplaceWith("FluxyStore(initialState)")
+    )
+    constructor() {
+        stateFlow = MutableStateFlow(createInitialState())
+        changes = MutableSharedFlow(
+            replay = 0,
+            extraBufferCapacity = 64,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST
+        )
+    }
 
     val state: STATE
         get() = stateFlow.value
@@ -40,40 +73,51 @@ abstract class FluxyStore<STATE : Any> {
     /** Extension for setting a state as a new state */
     fun STATE.asNewState() = performStateChange(this)
 
-    private val stateFlow = MutableStateFlow(initialState())
-
     /**
-     * Returns the [channel] as a flow
+     * Returns the state as a flow.
      *
-     * If [hotStart] is true, emits the current [state]
+     * If [hotStart] is true, emits the current [state].
+     * If it is false, emits only changes made after the subscription.
      */
-    fun flow(hotStart: Boolean = true): Flow<STATE> = stateFlow.drop(count = if(hotStart) 0 else 1).distinctUntilChanged()
+    fun flow(hotStart: Boolean = true): Flow<STATE> =
+        if (hotStart) stateFlow else changes.asSharedFlow()
 
     abstract fun init()
 
     /**
-     * Utility function that emit state changes at Main thread
+     * Utility function that emits state changes in the given [context].
      */
-    suspend inline fun observe(hotStart: Boolean = true, crossinline block: (STATE) -> Unit) {
+    suspend inline fun observe(
+        hotStart: Boolean = true,
+        context: CoroutineContext = EmptyCoroutineContext,
+        crossinline block: (STATE) -> Unit
+    ) {
         flow(hotStart).collect {
-            withContext(Dispatchers.Main) { block(it) }
+            withContext(context) { block(it) }
         }
     }
 
     private fun performStateChange(newState: STATE): Boolean {
-        if (newState != state) stateFlow.value = newState
-        return newState != state
+        val oldState = state
+        if (oldState == newState) return false
+        stateFlow.value = newState
+        changes.tryEmit(newState)
+        return true
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun initialState(): STATE {
+    private fun createInitialState(): STATE {
         val type = (javaClass.genericSuperclass as ParameterizedType).actualTypeArguments[0] as Class<STATE>
         try {
             val constructor = type.getDeclaredConstructor()
             constructor.isAccessible = true
             return constructor.newInstance()
         } catch (e: Exception) {
-            throw RuntimeException("Missing default no-args constructor for the state $type", e)
+            throw RuntimeException(
+                "Missing default no-args constructor for the state $type. " +
+                    "Pass the initial state to the store constructor instead.",
+                e
+            )
         }
     }
 
@@ -95,16 +139,19 @@ abstract class FluxyStore<STATE : Any> {
      * There's only one reducer per [BaseAction] per [FluxyStore]
      */
     private var reducing = false
-    fun dispatch(action: BaseAction): STATE? {
+    internal fun dispatch(action: BaseAction): STATE? {
         return synchronized(this) {
             if (reducing) throw CyclicActionDispatchException(action, this)
 
             reducing = true
-            val oldState = state
-            reducers[action::class]?.let { reducer -> reducer(action) }
-            reducing = false
+            try {
+                val oldState = state
+                reducers[action::class]?.invoke(action)
 
-            if (oldState != state) state else null
+                if (oldState != state) state else null
+            } finally {
+                reducing = false
+            }
         }
     }
 
@@ -113,16 +160,31 @@ abstract class FluxyStore<STATE : Any> {
      *
      * A reducer it's a function that given a [BaseAction] returns a [state]
      */
+    @PublishedApi
     @Suppress("UNCHECKED_CAST")
-    fun <T : BaseAction> MutableMap<KClass<*>, (BaseAction) -> Unit>.addNew(clazz: KClass<T>, cb: (T) -> Unit) {
+    internal fun <T : BaseAction> MutableMap<KClass<*>, (BaseAction) -> Unit>.addNew(clazz: KClass<T>, cb: (T) -> Unit) {
         if (this[clazz] != null) throw DuplicateReducerException("$clazz")
         this[clazz] = cb as (BaseAction) -> Unit
     }
 
     /**
-     * Suspend function until desirable [Result] where in a concluded state
+     * Suspend function until desirable [Result] is in a concluded state.
+     *
+     * @param timeout optional limit. If it expires, throws [kotlinx.coroutines.TimeoutCancellationException].
      */
-    suspend fun <R> onConcluded(hotStart: Boolean = true, select: (STATE) -> Result<R>): ConcludedResult<R> {
-        return flow(hotStart).map { select(it) }.dropWhile { !it.hasConcluded() }.take(1).first().conclude()!!
+    suspend fun <R> onConcluded(
+        hotStart: Boolean = true,
+        timeout: Duration? = null,
+        select: (STATE) -> Result<R>
+    ): ConcludedResult<R> {
+        val result = if (timeout == null) {
+            flow(hotStart).map { select(it) }.first { it.hasConcluded() }
+        } else {
+            withTimeout(timeout) {
+                flow(hotStart).map { select(it) }.first { it.hasConcluded() }
+            }
+        }
+
+        return result.conclude()!!
     }
 }
